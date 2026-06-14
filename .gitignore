@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+bin/
+obj/
+.vs/
+.vscode/
+.claude/
+node_modules/
+packages/
+*.suo
+*.log
+nul

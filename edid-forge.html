@@ -1,0 +1,1345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EDID Forge · E-EDID 1.3 / CTA-861 builder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --chassis:#22262B;
+    --panel:#2B3036;
+    --panel-deep:#262B31;
+    --edge:#3A4048;
+    --ink:#E9EBEE;
+    --dim:#98A0AA;
+    --faint:#6B727C;
+    --phosphor:#FFB454;
+    --phosphor-deep:#C98A3A;
+    --led:#5CD49A;
+    --readout:#14171B;
+    --readout-edge:#0C0E11;
+    --danger:#FF8A7A;
+    --font-display:'Chakra Petch',sans-serif;
+    --font-body:'IBM Plex Sans',sans-serif;
+    --font-mono:'IBM Plex Mono',monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--chassis);
+    background-image:linear-gradient(180deg,#262B31 0%,#22262B 320px);
+    color:var(--ink);
+    font-family:var(--font-body);
+    font-size:14px;
+    line-height:1.5;
+    padding:0 20px 64px;
+  }
+  .wrap{max-width:1180px;margin:0 auto}
+
+  /* ---------- header faceplate ---------- */
+  header{
+    display:flex;align-items:flex-end;justify-content:space-between;gap:16px;
+    padding:30px 4px 18px;
+    border-bottom:1px solid var(--edge);
+    margin-bottom:26px;flex-wrap:wrap;
+  }
+  .brand .eyebrow{
+    font-family:var(--font-display);font-size:11px;font-weight:600;
+    letter-spacing:.32em;color:var(--phosphor);text-transform:uppercase;
+    margin-bottom:6px;
+  }
+  .brand h1{
+    font-family:var(--font-display);font-weight:700;font-size:34px;
+    letter-spacing:.04em;margin:0;line-height:1;text-transform:uppercase;
+  }
+  .brand h1 .thin{color:var(--dim);font-weight:500}
+  .brand p{margin:8px 0 0;color:var(--dim);max-width:520px}
+  .header-status{
+    display:flex;align-items:center;gap:10px;
+    font-family:var(--font-display);font-size:11px;letter-spacing:.22em;
+    text-transform:uppercase;color:var(--dim);padding-bottom:6px;
+  }
+  .led{width:9px;height:9px;border-radius:50%;background:var(--led);
+    box-shadow:0 0 8px 1px rgba(92,212,154,.55);flex:none}
+
+  /* ---------- layout ---------- */
+  .grid{display:grid;grid-template-columns:minmax(0,1fr) 444px;gap:28px;align-items:start}
+  @media(max-width:980px){.grid{grid-template-columns:1fr}}
+
+  /* ---------- form panels ---------- */
+  section.panel{
+    background:var(--panel);
+    border:1px solid var(--edge);
+    border-radius:10px;
+    padding:20px 22px 22px;
+    margin-bottom:20px;
+  }
+  .silkscreen{
+    font-family:var(--font-display);font-size:11px;font-weight:600;
+    letter-spacing:.3em;text-transform:uppercase;color:var(--dim);
+    display:flex;align-items:center;gap:12px;margin:0 0 16px;
+  }
+  .silkscreen::after{content:"";flex:1;height:1px;background:var(--edge)}
+
+  .row{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+  .row:last-child{margin-bottom:0}
+  .field{display:flex;flex-direction:column;gap:5px;flex:1;min-width:120px}
+  .field.small{flex:0 0 110px}
+  .field > label{
+    font-family:var(--font-display);font-size:10.5px;font-weight:600;
+    letter-spacing:.18em;text-transform:uppercase;color:var(--dim);
+    display:flex;justify-content:space-between;align-items:baseline;
+  }
+  .field > label .hint{letter-spacing:.05em;color:var(--faint);font-family:var(--font-body);
+    font-weight:400;text-transform:none;font-size:11px}
+  input[type=text],input[type=number]{
+    background:var(--panel-deep);
+    border:1px solid var(--edge);
+    border-radius:6px;
+    color:var(--ink);
+    font-family:var(--font-mono);font-size:13.5px;
+    padding:8px 10px;width:100%;
+  }
+  input:focus-visible,button:focus-visible,.timing-card:focus-within,
+  .seg button:focus-visible,.check:focus-within{
+    outline:2px solid var(--phosphor);outline-offset:2px;
+  }
+  input::placeholder{color:var(--faint)}
+  input[type=number]{-moz-appearance:textfield}
+
+  /* timing cards */
+  .timing-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+  .timing-card{
+    position:relative;display:block;background:var(--panel-deep);
+    border:1px solid var(--edge);border-radius:8px;
+    padding:14px 14px 12px;cursor:pointer;transition:border-color .12s;
+  }
+  .timing-card input{position:absolute;opacity:0;pointer-events:none}
+  .timing-card .res{font-family:var(--font-display);font-weight:700;font-size:18px;letter-spacing:.02em}
+  .timing-card .sub{font-family:var(--font-mono);font-size:11px;color:var(--dim);margin-top:4px}
+  .timing-card.on{border-color:var(--phosphor)}
+  .timing-card.on .res{color:var(--phosphor)}
+  .custom-fields{display:none;margin-top:14px;padding-top:14px;border-top:1px dashed var(--edge)}
+  .custom-fields.show{display:block}
+  .computed{
+    font-family:var(--font-mono);font-size:11.5px;color:var(--phosphor);
+    background:var(--readout);border-radius:6px;padding:7px 10px;margin-top:10px;
+    border:1px solid var(--readout-edge);
+  }
+
+  /* segmented controls */
+  .seg{display:inline-flex;background:var(--panel-deep);border:1px solid var(--edge);
+    border-radius:7px;overflow:hidden}
+  .seg button{
+    appearance:none;border:0;background:transparent;color:var(--dim);
+    font-family:var(--font-display);font-size:11.5px;font-weight:600;
+    letter-spacing:.12em;text-transform:uppercase;
+    padding:8px 16px;cursor:pointer;border-right:1px solid var(--edge);
+  }
+  .seg button:last-child{border-right:0}
+  .seg button.on{background:var(--phosphor);color:#1C1408}
+
+  .check{display:flex;align-items:center;gap:8px;color:var(--ink);
+    font-size:13px;cursor:pointer;user-select:none}
+  .check input{accent-color:var(--phosphor);width:15px;height:15px;margin:0}
+  .check.off{opacity:.4;pointer-events:none}
+  .controls-disabled{opacity:.4;pointer-events:none}
+  .help{
+    margin:7px 0 0;font-size:12px;line-height:1.55;color:var(--dim);max-width:560px;
+  }
+  .help b{color:var(--ink);font-weight:500}
+  .help i{font-style:italic}
+  .optline{margin-top:14px}
+  .optline .check{margin-bottom:0}
+  .optline .check + .check{margin-left:18px}
+  .optline > .check{display:inline-flex}
+
+  /* ---------- inspector ---------- */
+  .inspect{margin-top:8px}
+  .dropzone{
+    border:2px dashed var(--edge);border-radius:10px;
+    background:var(--panel-deep);
+    padding:30px 20px;text-align:center;cursor:pointer;
+    transition:border-color .12s,background .12s;
+  }
+  .dropzone.drag{border-color:var(--phosphor);background:#2E2A22}
+  .dropzone .big{font-family:var(--font-display);font-weight:600;font-size:15px;letter-spacing:.06em}
+  .dropzone .sub{color:var(--dim);font-size:12px;margin-top:4px}
+  .decode-results{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:18px;margin-top:18px}
+  .decode-card{
+    background:var(--panel);border:1px solid var(--edge);border-radius:10px;
+    padding:16px 18px 18px;min-width:0;
+  }
+  .decode-card .fname{
+    font-family:var(--font-mono);font-size:11px;color:var(--faint);
+    word-break:break-all;margin-bottom:10px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;
+  }
+  .decode-card h3{
+    font-family:var(--font-display);font-weight:700;font-size:19px;
+    color:var(--phosphor);margin:0 0 2px;letter-spacing:.03em;
+  }
+  .decode-card .ident{font-family:var(--font-mono);font-size:11.5px;color:var(--dim);margin-bottom:10px}
+  .decode-card .prefline{font-family:var(--font-mono);font-size:12px;color:var(--ink);margin-bottom:10px}
+  .capwrap{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+  .capchip{
+    font-family:var(--font-display);font-size:10px;font-weight:600;letter-spacing:.1em;
+    text-transform:uppercase;border-radius:5px;padding:3px 8px;
+    border:1px solid var(--edge);color:var(--ink);background:var(--panel-deep);
+  }
+  .capchip.good{border-color:rgba(92,212,154,.45);color:var(--led)}
+  .capchip.bad{border-color:rgba(255,138,122,.5);color:var(--danger)}
+  .capchip.amber{border-color:rgba(255,180,84,.5);color:var(--phosphor)}
+  .modewrap{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px}
+  .modechip{
+    font-family:var(--font-mono);font-size:10.5px;color:var(--dim);
+    background:var(--readout);border:1px solid var(--readout-edge);
+    border-radius:4px;padding:2px 7px;
+  }
+  .modechip.native{color:var(--phosphor)}
+  .decode-card .dnotes{margin:0;padding:0;list-style:none}
+  .decode-card .dnotes li{font-size:11.5px;color:var(--dim);padding-left:14px;position:relative;margin-bottom:4px}
+  .decode-card .dnotes li::before{content:"▸";position:absolute;left:0;color:var(--phosphor-deep)}
+  .decode-card .dnotes li.warn{color:var(--danger)}
+  .decode-card .dnotes li.warn::before{color:var(--danger)}
+  .decode-error{
+    background:var(--panel);border:1px solid rgba(255,138,122,.5);border-radius:10px;
+    padding:14px 18px;color:var(--danger);font-size:13px;
+  }
+
+  /* ---------- readout panel ---------- */
+  aside{position:sticky;top:18px}
+  @media(max-width:980px){aside{position:static}}
+  .readout-shell{
+    background:var(--panel);border:1px solid var(--edge);border-radius:10px;
+    padding:18px 18px 20px;
+  }
+  .readout-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .readout-head .silkscreen{margin:0}
+  .readout-head .silkscreen::after{display:none}
+  .sumchips{display:flex;gap:8px}
+  .chip{
+    font-family:var(--font-mono);font-size:10.5px;color:var(--led);
+    border:1px solid rgba(92,212,154,.4);border-radius:5px;padding:2px 7px;
+  }
+  .summary{
+    font-family:var(--font-mono);font-size:11.5px;color:var(--dim);
+    margin:0 0 14px;line-height:1.7;
+  }
+  .summary b{color:var(--ink);font-weight:500}
+  .hexwin{
+    background:var(--readout);border:1px solid var(--readout-edge);
+    border-radius:8px;padding:12px 12px 10px;margin-bottom:12px;
+    overflow-x:auto;
+  }
+  .hexwin h3{
+    font-family:var(--font-display);font-size:10px;font-weight:600;
+    letter-spacing:.26em;color:var(--phosphor-deep);text-transform:uppercase;
+    margin:0 0 8px;
+  }
+  .hexrow{display:flex;font-family:var(--font-mono);font-size:10.5px;line-height:1.75;white-space:nowrap}
+  .addr{color:var(--faint);margin-right:10px}
+  .bytes{color:var(--phosphor);letter-spacing:.02em}
+  .bytes span{display:inline-block;width:2.05em;text-align:left}
+  .bytes span.sum{color:var(--led);text-decoration:underline dotted}
+  .ascii{color:var(--faint);margin-left:12px}
+  @keyframes flash{0%{background:rgba(255,180,84,.85);color:#1C1408}100%{background:transparent}}
+  .bytes span.hot{animation:flash .9s ease-out;border-radius:3px}
+  @media(prefers-reduced-motion:reduce){.bytes span.hot{animation:none}}
+
+  .notes{margin:0 0 16px;padding:0;list-style:none}
+  .notes li{
+    font-size:12px;color:var(--dim);padding-left:16px;position:relative;margin-bottom:6px;
+  }
+  .notes li::before{content:"▸";position:absolute;left:0;color:var(--phosphor-deep)}
+  .notes li.warn{color:var(--danger)}
+  .notes li.warn::before{color:var(--danger)}
+
+  .actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .btn{
+    appearance:none;border:0;border-radius:7px;cursor:pointer;
+    font-family:var(--font-display);font-weight:700;font-size:12.5px;
+    letter-spacing:.14em;text-transform:uppercase;padding:11px 20px;
+  }
+  .btn.primary{background:var(--phosphor);color:#1C1408;box-shadow:0 2px 0 var(--phosphor-deep)}
+  .btn.primary:active{transform:translateY(1px);box-shadow:0 1px 0 var(--phosphor-deep)}
+  .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--edge)}
+  .filename{
+    font-family:var(--font-mono);font-size:11px;color:var(--faint);
+    margin-top:10px;word-break:break-all;
+  }
+  footer{
+    max-width:1180px;margin:34px auto 0;padding-top:16px;
+    border-top:1px solid var(--edge);
+    font-size:11.5px;color:var(--faint);
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="eyebrow">E-EDID 1.3 · CTA-861 · HDMI</div>
+      <h1>EDID <span class="thin">Forge</span></h1>
+      <p>Name a sink device, pick its preferred timing and audio, and download a programmer-ready EDID binary.</p>
+    </div>
+    <div class="header-status"><span class="led"></span><span id="statusText">Checksums valid</span></div>
+  </header>
+
+  <div class="grid">
+    <main id="form">
+
+      <section class="panel">
+        <h2 class="silkscreen">Identity</h2>
+        <div class="row">
+          <div class="field" style="flex:2">
+            <label for="name">Device name <span class="hint" id="nameCount">0 / 13</span></label>
+            <input type="text" id="name" maxlength="13" value="HDMI DISPLAY" spellcheck="false">
+          </div>
+          <div class="field small">
+            <label for="mfg">Mfr ID <span class="hint">3 letters</span></label>
+            <input type="text" id="mfg" maxlength="3" value="DIY" spellcheck="false">
+          </div>
+        </div>
+        <div class="row">
+          <div class="field small">
+            <label for="product">Product code</label>
+            <input type="number" id="product" min="0" max="65535" value="1">
+          </div>
+          <div class="field">
+            <label for="serial">Serial number</label>
+            <input type="number" id="serial" min="0" max="4294967295" value="1">
+          </div>
+          <div class="field">
+            <label for="serialString">Serial text <span class="hint">optional, replaces number</span></label>
+            <input type="text" id="serialString" maxlength="13" placeholder="" spellcheck="false">
+          </div>
+        </div>
+        <div class="row">
+          <div class="field small">
+            <label for="week">Week <span class="hint">0–53</span></label>
+            <input type="number" id="week" min="0" max="53" value="24">
+          </div>
+          <div class="field small">
+            <label for="year">Year</label>
+            <input type="number" id="year" min="1990" max="2027" value="2026">
+          </div>
+          <div class="field small">
+            <label for="cmW">Width <span class="hint">cm</span></label>
+            <input type="number" id="cmW" min="0" max="255" value="70">
+          </div>
+          <div class="field small">
+            <label for="cmH">Height <span class="hint">cm</span></label>
+            <input type="number" id="cmH" min="0" max="255" value="40">
+          </div>
+        </div>
+        <p class="help">Width and height are the physical size of the visible picture in centimetres, nothing to do with resolution. Laptops use it to pick text scaling, so a large size keeps text at normal 100% scale. A 100&quot; 16:9 display is about 221 × 125 cm; the default suits a typical monitor. Set both to 0 for unspecified, the usual choice for projectors. Accurate is nice, the default is fine.</p>
+      </section>
+
+      <section class="panel">
+        <h2 class="silkscreen">Preferred timing</h2>
+        <div class="timing-cards" id="timingCards">
+          <label class="timing-card" data-t="1200p">
+            <input type="radio" name="timing" value="1200p" checked>
+            <div class="res">1920 × 1200</div>
+            <div class="sub">60 Hz · CVT-RB · 154.00 MHz</div>
+          </label>
+          <label class="timing-card" data-t="1080p">
+            <input type="radio" name="timing" value="1080p">
+            <div class="res">1920 × 1080p</div>
+            <div class="sub">60 Hz · CEA VIC 16 · 148.50 MHz</div>
+          </label>
+          <label class="timing-card" data-t="2160p">
+            <input type="radio" name="timing" value="2160p">
+            <div class="res">3840 × 2160</div>
+            <div class="sub">4K UHD · 60 or 30 Hz</div>
+          </label>
+          <label class="timing-card" data-t="custom">
+            <input type="radio" name="timing" value="custom">
+            <div class="res">Custom</div>
+            <div class="sub">CVT reduced blanking</div>
+          </label>
+        </div>
+        <div class="custom-fields" id="uhdFields">
+          <div class="field" style="flex:0 0 auto">
+            <label>4K refresh rate</label>
+            <div class="seg" id="segUhd">
+              <button type="button" data-v="60" class="on">60 Hz</button>
+              <button type="button" data-v="30">30 Hz</button>
+            </div>
+            <p class="help"><b>60 Hz</b> needs HDMI 2.0 (18 Gbps) rated gear and cables for the <i>whole</i> chain. One weak link and the picture drops out. Pick <b>30 Hz</b> for older 4K infrastructure: same sharpness, half the motion smoothness. Fine for signage and presentations, not for sport or fast video.</p>
+          </div>
+        </div>
+        <div class="custom-fields" id="customFields">
+          <div class="row">
+            <div class="field small">
+              <label for="customW">H pixels</label>
+              <input type="number" id="customW" min="640" max="4088" step="8" value="2560">
+            </div>
+            <div class="field small">
+              <label for="customH">V lines</label>
+              <input type="number" id="customH" min="480" max="4095" value="1440">
+            </div>
+            <div class="field small">
+              <label for="customHz">Refresh <span class="hint">Hz</span></label>
+              <input type="number" id="customHz" min="24" max="120" value="60">
+            </div>
+          </div>
+          <div class="computed" id="customComputed"></div>
+        </div>
+        <div class="optline" id="fallbackWrap" style="margin-top:14px">
+          <label class="check"><input type="checkbox" id="fallback" checked> Add 1080p60 + 720p60 fallback modes</label>
+          <p class="help">Spells out safe fallback timings next to the preferred mode. Applies to every choice above, custom and 4K included. If a display or scaler can't do the preferred mode, the source has a guaranteed common mode to drop to instead of showing nothing. Leave on unless you need to lock kit to exactly one resolution.</p>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2 class="silkscreen">Signal &amp; audio</h2>
+        <div class="row" style="align-items:flex-start">
+          <div class="field" style="flex:0 0 auto">
+            <label>Signal type</label>
+            <div class="seg" id="segSignal">
+              <button type="button" data-v="hdmi" class="on">HDMI</button>
+              <button type="button" data-v="dvi">DVI</button>
+            </div>
+            <p class="help">HDMI = picture + sound + colour info. DVI = <b>picture only</b>: sources mute their HDMI audio and send plain RGB. Pick DVI only when you deliberately want to strip audio out of a path.</p>
+          </div>
+          <div class="field" style="flex:0 0 auto" id="audioField">
+            <label>Audio</label>
+            <div class="seg" id="segAudio">
+              <button type="button" data-v="none">None</button>
+              <button type="button" data-v="2ch" class="on">Stereo</button>
+              <button type="button" data-v="8ch">7.1</button>
+            </div>
+            <p class="help">Plain uncompressed audio (LPCM), the ordinary sound every TV and soundbar accepts. <b>Stereo is the safe choice</b>; surround content gets down-mixed automatically. Pick 7.1 only if the endpoint is an AVR or amp that truly takes 8 channels. <b>None</b> makes sources mute audio entirely.</p>
+          </div>
+        </div>
+        <div id="hdmiOpts">
+          <div class="optline">
+            <label class="check"><input type="checkbox" id="ycc444" checked> Allow YCbCr 4:4:4</label>
+            <label class="check"><input type="checkbox" id="ycc422" checked> Allow YCbCr 4:2:2</label>
+            <p class="help">Colour formats the source <i>may</i> use; plain RGB is always allowed either way. Leave both on (normal). Untick both to force sources to RGB, a common fix for washed-out or tinted pictures through scalers and converters.</p>
+          </div>
+          <div class="optline">
+            <label class="check"><input type="checkbox" id="modes50" checked> 50 Hz modes (PAL)</label>
+            <p class="help">Adds 1080p50 / 720p50 / 576p so set-top boxes and broadcast gear stay native. Without these, 50 Hz sources may convert to 60 Hz and motion judders.</p>
+          </div>
+        </div>
+        <div class="optline" id="dviOpts" style="display:none">
+          <label class="check"><input type="checkbox" id="pad256"> Pad file to 256 bytes</label>
+          <p class="help">A DVI EDID is only 128 bytes. Tick this if your EDID programmer insists on a full 256-byte image; the rest is filled with zeros (strict checkers will grumble; hardware doesn't care).</p>
+        </div>
+      </section>
+
+    </main>
+
+    <aside>
+      <div class="readout-shell">
+        <div class="readout-head">
+          <h2 class="silkscreen">EEPROM readout</h2>
+          <div class="sumchips" id="sumChips"></div>
+        </div>
+        <p class="summary" id="summary"></p>
+        <div id="hexBlocks"></div>
+        <ul class="notes" id="notes"></ul>
+        <div class="actions">
+          <button class="btn primary" id="btnDownload">Download .bin</button>
+          <button class="btn ghost" id="btnCedid">.cedid</button>
+          <button class="btn ghost" id="btnCopy">Copy hex</button>
+        </div>
+        <div class="filename" id="filename"></div>
+        <p class="help" style="margin-top:8px">.bin for Kramer gear and EDID programmers. .cedid for Crestron (DM, NVX, XiO Cloud).</p>
+      </div>
+    </aside>
+  </div>
+
+  <section class="panel inspect">
+    <h2 class="silkscreen">Inspect an EDID</h2>
+    <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Drop or choose EDID .bin or .cedid files to decode">
+      <div class="big">Drop .bin or .cedid files here, or click to choose</div>
+      <div class="sub">Decodes captured EDIDs and Crestron .cedid files into plain English: name, preferred mode, audio, colour support, checksums. Several files at once is fine for comparing. Nothing leaves your browser.</div>
+      <input type="file" id="fileInput" accept=".bin,.cedid,application/octet-stream,application/xml" multiple hidden>
+    </div>
+    <div class="decode-results" id="decodeResults"></div>
+  </section>
+
+  <footer>
+    Base block: header, vendor ID, sRGB chromaticities, established + standard timings, preferred DTD, name, range limits.
+    Extension: CTA-861 rev 3 with video codes, LPCM audio, speaker map, HDMI vendor block and video capability block.
+    Generated profiles validated against edid-decode conformity checks. Always confirm on real hardware before deploying.
+  </footer>
+</div>
+
+<script id="generator">
+// ===================== EDID 1.3 + CTA-861 generator =====================
+"use strict";
+
+function cvtRB(w, h, hz) {
+  const RB_MIN_VBLANK = 460, RB_HBLANK = 160, RB_HSYNC = 32, RB_HFP = 48,
+        RB_VFP = 3, MIN_VBP = 6, CLOCK_STEP = 0.25;
+  let vs;
+  if (w * 3 === h * 4) vs = 4;
+  else if (w * 9 === h * 16) vs = 5;
+  else if (w * 10 === h * 16) vs = 6;
+  else if (w * 4 === h * 5) vs = 7;
+  else if (w * 9 === h * 15) vs = 7;
+  else vs = 10;
+  const hPeriodEst = (1e6 / hz - RB_MIN_VBLANK) / h;
+  let vbi = Math.floor(RB_MIN_VBLANK / hPeriodEst) + 1;
+  const minVbi = RB_VFP + vs + MIN_VBP;
+  if (vbi < minVbi) vbi = minVbi;
+  const totalV = vbi + h;
+  const totalH = w + RB_HBLANK;
+  const clk = CLOCK_STEP * Math.floor((hz * totalV * totalH / 1e6) / CLOCK_STEP);
+  return {
+    w, h, clk,
+    hfp: RB_HFP, hs: RB_HSYNC, hbp: RB_HBLANK - RB_HFP - RB_HSYNC,
+    vfp: RB_VFP, vsw: vs, vbp: vbi - RB_VFP - vs,
+    hpol: 1, vpol: 0,
+    vrefresh: clk * 1e6 / (totalV * totalH),
+    hfreq: clk * 1000 / totalH
+  };
+}
+
+const T_1080P60 = { w: 1920, h: 1080, clk: 148.5, hfp: 88, hs: 44, hbp: 148,
+  vfp: 4, vsw: 5, vbp: 36, hpol: 1, vpol: 1, vrefresh: 60, hfreq: 67.5 };
+const T_720P60 = { w: 1280, h: 720, clk: 74.25, hfp: 110, hs: 40, hbp: 220,
+  vfp: 5, vsw: 5, vbp: 20, hpol: 1, vpol: 1, vrefresh: 60, hfreq: 45 };
+const T_2160P60 = { w: 3840, h: 2160, clk: 594, hfp: 176, hs: 88, hbp: 296,
+  vfp: 8, vsw: 10, vbp: 72, hpol: 1, vpol: 1, vrefresh: 60, hfreq: 135 };
+const T_2160P30 = { w: 3840, h: 2160, clk: 297, hfp: 176, hs: 88, hbp: 296,
+  vfp: 8, vsw: 10, vbp: 72, hpol: 1, vpol: 1, vrefresh: 30, hfreq: 67.5 };
+
+function dtdBytes(t, mmW, mmH) {
+  const clk10k = Math.round(t.clk * 100);
+  const hblank = t.hfp + t.hs + t.hbp;
+  const vblank = t.vfp + t.vsw + t.vbp;
+  const b = new Uint8Array(18);
+  b[0] = clk10k & 0xff; b[1] = (clk10k >> 8) & 0xff;
+  b[2] = t.w & 0xff; b[3] = hblank & 0xff;
+  b[4] = ((t.w >> 8) << 4) | ((hblank >> 8) & 0x0f);
+  b[5] = t.h & 0xff; b[6] = vblank & 0xff;
+  b[7] = ((t.h >> 8) << 4) | ((vblank >> 8) & 0x0f);
+  b[8] = t.hfp & 0xff; b[9] = t.hs & 0xff;
+  b[10] = ((t.vfp & 0x0f) << 4) | (t.vsw & 0x0f);
+  b[11] = (((t.hfp >> 8) & 3) << 6) | (((t.hs >> 8) & 3) << 4) |
+          (((t.vfp >> 4) & 3) << 2) | ((t.vsw >> 4) & 3);
+  b[12] = mmW & 0xff; b[13] = mmH & 0xff;
+  b[14] = (((mmW >> 8) & 0x0f) << 4) | ((mmH >> 8) & 0x0f);
+  b[15] = 0; b[16] = 0;
+  b[17] = 0x18 | (t.vpol ? 4 : 0) | (t.hpol ? 2 : 0);
+  return b;
+}
+
+function textDescriptor(tag, text) {
+  const b = new Uint8Array(18);
+  b[3] = tag;
+  let s = (text || "").slice(0, 13);
+  for (let i = 0; i < 13; i++) {
+    if (i < s.length) b[5 + i] = s.charCodeAt(i) & 0x7f;
+    else if (i === s.length) b[5 + i] = 0x0a;
+    else b[5 + i] = 0x20;
+  }
+  return b;
+}
+
+function dummyDescriptor() {
+  const b = new Uint8Array(18);
+  b[3] = 0x10;
+  return b;
+}
+
+function rangeDescriptor(vmin, vmax, hmin, hmax, clkMHz) {
+  const b = new Uint8Array(18);
+  b[3] = 0xfd;
+  b[5] = Math.max(1, Math.min(255, vmin));
+  b[6] = Math.max(1, Math.min(255, vmax));
+  b[7] = Math.max(1, Math.min(255, hmin));
+  b[8] = Math.max(1, Math.min(255, hmax));
+  b[9] = Math.max(1, Math.min(255, Math.ceil(clkMHz / 10)));
+  b[10] = 0x00; // default GTF
+  b[11] = 0x0a;
+  for (let i = 12; i < 18; i++) b[i] = 0x20;
+  return b;
+}
+
+// [vertical Hz, horizontal kHz, pixel clock MHz]
+const FIXED_TIMINGS = [
+  [70.082, 31.467, 28.32],   // 720x400@70 (est)
+  [59.940, 31.469, 25.175],  // 640x480@60 (est, VIC1)
+  [60.317, 37.879, 40],      // 800x600@60 (est)
+  [60.004, 48.363, 65],      // 1024x768@60 (est)
+  [60, 45, 74.25],           // 1280x720@60 (std, VIC4)
+  [59.810, 49.702, 83.5],    // 1280x800@60 (std)
+  [60.020, 63.981, 108],     // 1280x1024@60 (std)
+  [59.887, 55.935, 106.5],   // 1440x900@60 (std)
+  [59.954, 65.290, 146.25],  // 1680x1050@60 (std)
+  [60, 75, 162],             // 1600x1200@60 (std)
+  [59.940, 31.469, 27],      // 480p (VIC2/3)
+];
+const TIMINGS_50HZ = [
+  [50, 56.25, 148.5],        // 1080p50 (VIC31)
+  [50, 37.5, 74.25],         // 720p50 (VIC19)
+  [50, 31.25, 27],           // 576p50 (VIC17/18)
+];
+
+function pnpBytes(id) {
+  const s = (id || "AAA").toUpperCase().replace(/[^A-Z]/g, "").padEnd(3, "A");
+  const v = ((s.charCodeAt(0) - 64) << 10) | ((s.charCodeAt(1) - 64) << 5) | (s.charCodeAt(2) - 64);
+  return [(v >> 8) & 0xff, v & 0xff];
+}
+
+function checksum(block) {
+  let sum = 0;
+  for (let i = 0; i < 127; i++) sum += block[i];
+  return (256 - (sum & 0xff)) & 0xff;
+}
+
+function buildEdid(cfg) {
+  const notes = [];
+  let pref;
+  if (cfg.timing === "1080p") pref = Object.assign({}, T_1080P60);
+  else if (cfg.timing === "1200p") pref = cvtRB(1920, 1200, 60);
+  else if (cfg.timing === "2160p") pref = Object.assign({}, cfg.uhdHz === 30 ? T_2160P30 : T_2160P60);
+  else {
+    pref = cvtRB(cfg.customW, cfg.customH, cfg.customHz);
+    if (pref.clk > 655) { // 16-bit DTD pixel clock field tops out at 655.35 MHz
+      let hz = Math.floor(cfg.customHz);
+      while (hz > 24 && cvtRB(cfg.customW, cfg.customH, hz).clk > 655) hz--;
+      pref = cvtRB(cfg.customW, cfg.customH, hz);
+      notes.push("WARN:" + cfg.customW + "\u00d7" + cfg.customH + " @ " + cfg.customHz + " Hz needs a pixel clock beyond the 655 MHz limit of an EDID timing descriptor. Refresh reduced to " + hz + " Hz.");
+    }
+  }
+  const safeName = (cfg.name || "").trim() || "DISPLAY";
+
+  const is1080Pref = cfg.timing === "1080p";
+  const isUhd = cfg.timing === "2160p";
+  const uhd60 = isUhd && cfg.uhdHz !== 30;
+  let cmW = Math.max(0, Math.min(255, Math.round(cfg.cmW)));
+  let cmH = Math.max(0, Math.min(255, Math.round(cfg.cmH)));
+  if (!cmW || !cmH) cmW = cmH = 0; // size is either fully specified or not at all
+  const mmW = cmW * 10, mmH = cmH * 10;
+
+  // collect all advertised timings for the range-limits descriptor
+  const all = FIXED_TIMINGS.slice();
+  all.push([pref.vrefresh, pref.hfreq, pref.clk]);
+  if (cfg.hdmi) {
+    all.push([60, 67.5, 148.5]); // VIC16 always advertised in CTA block
+    if (isUhd) {
+      if (uhd60) { all.push([60, 135, 594]); if (cfg.modes50) all.push([50, 112.5, 594]); }
+      all.push([30, 67.5, 297]); // 2160p30 (VIC95)
+      if (cfg.modes50) all.push([25, 56.25, 297]); // 2160p25 (VIC94)
+    }
+    if (cfg.modes50) all.push(...TIMINGS_50HZ);
+  }
+  const vmin = Math.floor(Math.min(...all.map(t => t[0])));
+  const vmax = Math.ceil(Math.max(...all.map(t => t[0])));
+  const hmin = Math.floor(Math.min(...all.map(t => t[1])));
+  const hmax = Math.ceil(Math.max(...all.map(t => t[1])));
+  const clkmax = Math.max(...all.map(t => t[2]));
+
+  // ----- base block -----
+  const b0 = new Uint8Array(128);
+  b0.set([0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x00], 0);
+  b0.set(pnpBytes(cfg.mfg), 8);
+  const prod = Math.max(0, Math.min(65535, cfg.product | 0));
+  b0[10] = prod & 0xff; b0[11] = (prod >> 8) & 0xff;
+  const ser = cfg.serialString ? 0 : Math.max(0, Math.min(0xffffffff, Number(cfg.serial) || 0));
+  b0[12] = ser & 0xff; b0[13] = (ser >>> 8) & 0xff;
+  b0[14] = (ser >>> 16) & 0xff; b0[15] = (ser >>> 24) & 0xff;
+  b0[16] = Math.max(0, Math.min(53, cfg.week | 0));
+  b0[17] = Math.max(0, Math.min(255, (cfg.year | 0) - 1990));
+  b0[18] = 1; b0[19] = 3;          // EDID 1.3
+  b0[20] = 0x80;                   // digital input
+  b0[21] = cmW; b0[22] = cmH;
+  b0[23] = 120;                    // gamma 2.2
+  b0[24] = 0x0e;                   // RGB color, sRGB default, preferred timing is DTD1
+  b0.set([0xee, 0x91, 0xa3, 0x54, 0x4c, 0x99, 0x26, 0x0f, 0x50, 0x54], 25); // sRGB
+  b0[35] = 0xa1; b0[36] = 0x08; b0[37] = 0x00; // 720x400@70, 640x480@60, 800x600@60, 1024x768@60
+  const std = [[0x81, 0xc0], [0x81, 0x00], [0x81, 0x80], [0x95, 0x00], [0xb3, 0x00], [0xa9, 0x40]];
+  for (let i = 0; i < 8; i++) {
+    b0[38 + i * 2] = i < std.length ? std[i][0] : 0x01;
+    b0[39 + i * 2] = i < std.length ? std[i][1] : 0x01;
+  }
+  b0.set(dtdBytes(pref, mmW, mmH), 54);
+  b0.set(textDescriptor(0xfc, safeName), 72);
+  b0.set(rangeDescriptor(vmin, vmax, hmin, hmax, clkmax), 90);
+  b0.set(cfg.serialString ? textDescriptor(0xff, cfg.serialString) : dummyDescriptor(), 108);
+  b0[126] = cfg.hdmi ? 1 : 0;
+  b0[127] = checksum(b0);
+
+  if (!cfg.hdmi) {
+    const out = new Uint8Array(cfg.pad256 ? 256 : 128);
+    out.set(b0, 0);
+    notes.push("DVI profile: no CTA-861 extension, so sources will output RGB video with no embedded audio.");
+    if (cfg.pad256) notes.push("Padded to 256 bytes with zeros for programmers that need full EEPROM images. Strict validators flag the empty block.");
+    if (cfg.serialString) notes.push("Serial text descriptor set, so the numeric serial field is written as 0 (per spec).");
+    return { bytes: out, notes, pref, ranges: { vmin, vmax, hmin, hmax, clkmax }, hasExt: false };
+  }
+
+  // ----- CTA-861 extension -----
+  const b1 = new Uint8Array(128);
+  b1[0] = 0x02; b1[1] = 0x03;
+  const hasAudio = cfg.audio !== "none";
+  b1[3] = 0x80 | (hasAudio ? 0x40 : 0) | (cfg.ycc444 ? 0x20 : 0) | (cfg.ycc422 ? 0x10 : 0) | 0x01;
+
+  let p = 4;
+  let vics = [];
+  if (isUhd) {
+    if (uhd60) { vics.push(97); if (cfg.modes50) vics.push(96); vics.push(95); if (cfg.modes50) vics.push(94); }
+    else { vics.push(95); if (cfg.modes50) vics.push(94); }
+  }
+  vics.push(0x10, 4, 3, 2);
+  if (cfg.modes50) vics.push(31, 19, 18, 17);
+  vics.push(1);
+  b1[p++] = (2 << 5) | vics.length;
+  for (const v of vics) b1[p++] = v;
+  if (hasAudio) {
+    b1[p++] = 0x23; b1[p++] = cfg.audio === "8ch" ? 0x0f : 0x09; b1[p++] = 0x07; b1[p++] = 0x07;
+    b1[p++] = 0x83; b1[p++] = cfg.audio === "8ch" ? 0x4f : 0x01; b1[p++] = 0x00; b1[p++] = 0x00;
+  }
+  if (clkmax > 165) {
+    const maxTmds = Math.min(68, Math.ceil(clkmax / 5));
+    b1[p++] = (3 << 5) | 7;
+    b1[p++] = 0x03; b1[p++] = 0x0c; b1[p++] = 0x00;
+    b1[p++] = 0x10; b1[p++] = 0x00;
+    b1[p++] = 0x00; b1[p++] = maxTmds;
+    if (clkmax <= 340) notes.push("Pixel clock above 165 MHz: HDMI block extended with Max TMDS clock " + (maxTmds * 5) + " MHz.");
+  } else {
+    b1[p++] = (3 << 5) | 5;
+    b1[p++] = 0x03; b1[p++] = 0x0c; b1[p++] = 0x00;
+    b1[p++] = 0x10; b1[p++] = 0x00;
+  }
+  if (clkmax > 340) {
+    const rate = Math.min(120, Math.ceil(clkmax / 5));
+    b1[p++] = (3 << 5) | 7;
+    b1[p++] = 0xd8; b1[p++] = 0x5d; b1[p++] = 0xc4; // HDMI Forum OUI
+    b1[p++] = 0x01;                                  // version
+    b1[p++] = rate;                                  // max TMDS character rate / 5
+    b1[p++] = 0x80;                                  // SCDC present
+    b1[p++] = 0x00;
+    notes.push("HDMI 2.0 signalling added (SCDC, " + (rate * 5) + " MHz). The whole chain (cables, extenders, switchers) must be rated 18 Gbps or the picture drops out.");
+  }
+  b1[p++] = 0xe2; b1[p++] = 0x00; b1[p++] = 0xcf; // video capability block
+
+  b1[2] = p;
+  const extDtds = [];
+  if (cfg.fallback !== false) {
+    if (!is1080Pref) extDtds.push(T_1080P60);
+    extDtds.push(T_720P60);
+  }
+  for (const t of extDtds) {
+    if (p + 18 > 127) break;
+    b1.set(dtdBytes(t, mmW, mmH), p);
+    p += 18;
+  }
+  b1[127] = checksum(b1);
+
+  if (cfg.timing === "custom") {
+    notes.push("Custom mode uses CVT reduced-blanking timing (" + pref.clk.toFixed(2) + " MHz). It isn't a standard CEA video code, so some TVs/scalers may fall back to the included 1080p mode.");
+  }
+  if (cfg.fallback !== false) {
+    if (!is1080Pref) notes.push("Fallback modes 1080p60 + 720p60 are written as full timings next to the preferred mode, so older or picky displays still lock.");
+    else notes.push("Fallback mode 720p60 is written as a full timing next to the preferred 1080p mode.");
+  } else {
+    notes.push("Fallback timings off: 1080p/720p are still listed in the standard CEA mode list, just not spelled out as full timings.");
+  }
+  if (clkmax > 600) notes.push("WARN:Pixel clock exceeds 600 MHz, past HDMI 2.0's limit and beyond what this EDID can signal. Sources will refuse the mode.");
+  if (cfg.serialString) notes.push("Serial text descriptor set, so the numeric serial field is written as 0 (per spec).");
+
+  const out = new Uint8Array(256);
+  out.set(b0, 0); out.set(b1, 128);
+  return { bytes: out, notes, pref, ranges: { vmin, vmax, hmin, hmax, clkmax }, hasExt: true };
+}
+
+if (typeof module !== "undefined") module.exports = { buildEdid, cvtRB };
+</script>
+
+<script>
+// ===================== UI wiring =====================
+(function () {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  let signal = "hdmi", audio = "2ch", uhd = 60;
+  let prevBytes = null;
+  let current = null;
+
+  function readConfig() {
+    const timing = document.querySelector('input[name="timing"]:checked').value;
+    let w = parseInt($("customW").value, 10) || 1920;
+    let h = parseInt($("customH").value, 10) || 1080;
+    let hz = parseFloat($("customHz").value) || 60;
+    w = Math.min(4088, Math.max(640, w)); w -= w % 8;
+    h = Math.min(4095, Math.max(480, h));
+    hz = Math.min(120, Math.max(24, hz));
+    return {
+      name: $("name").value.replace(/[^\x20-\x7E]/g, "").slice(0, 13),
+      mfg: $("mfg").value,
+      product: parseInt($("product").value, 10) || 0,
+      serial: $("serial").value,
+      serialString: $("serialString").value.replace(/[^\x20-\x7E]/g, "").slice(0, 13).trim(),
+      week: parseInt($("week").value, 10) || 0,
+      year: Math.min(new Date().getFullYear() + 1, parseInt($("year").value, 10) || 2026),
+      cmW: parseInt($("cmW").value, 10) || 0,
+      cmH: parseInt($("cmH").value, 10) || 0,
+      timing, customW: w, customH: h, customHz: hz,
+      uhdHz: uhd,
+      hdmi: signal === "hdmi",
+      audio: signal === "hdmi" ? audio : "none",
+      ycc444: $("ycc444").checked,
+      ycc422: $("ycc422").checked,
+      modes50: $("modes50").checked,
+      fallback: $("fallback").checked,
+      pad256: $("pad256").checked
+    };
+  }
+
+  function hexRows(bytes, start, container, prev) {
+    for (let row = 0; row < 8; row++) {
+      const line = document.createElement("div");
+      line.className = "hexrow";
+      const addr = document.createElement("span");
+      addr.className = "addr";
+      addr.textContent = (start + row * 16).toString(16).padStart(3, "0");
+      const cells = document.createElement("span");
+      cells.className = "bytes";
+      let ascii = "";
+      for (let c = 0; c < 16; c++) {
+        const i = start + row * 16 + c;
+        const v = bytes[i];
+        const s = document.createElement("span");
+        s.textContent = v.toString(16).padStart(2, "0");
+        if (i === 127 || i === 255) s.classList.add("sum");
+        if (prev && prev.length > i && prev[i] !== v) s.classList.add("hot");
+        if (prev && prev.length <= i) s.classList.add("hot");
+        cells.appendChild(s);
+        ascii += (v >= 0x20 && v <= 0x7e) ? String.fromCharCode(v) : "\u00b7";
+      }
+      const asc = document.createElement("span");
+      asc.className = "ascii";
+      asc.textContent = ascii;
+      line.append(addr, cells, asc);
+      container.appendChild(line);
+    }
+  }
+
+  function fmt(n, d) { return n.toFixed(d === undefined ? 2 : d); }
+
+  function rebuild() {
+    const cfg = readConfig();
+    const r = buildEdid(cfg);
+    current = { cfg, r };
+
+    // hex blocks
+    const hb = $("hexBlocks");
+    hb.innerHTML = "";
+    const w0 = document.createElement("div");
+    w0.className = "hexwin";
+    w0.innerHTML = "<h3>Block 0 \u00b7 Base EDID</h3>";
+    hexRows(r.bytes, 0, w0, prevBytes);
+    hb.appendChild(w0);
+    if (r.bytes.length > 128) {
+      const w1 = document.createElement("div");
+      w1.className = "hexwin";
+      w1.innerHTML = "<h3>Block 1 \u00b7 " + (r.hasExt ? "CTA-861 extension" : "Zero padding") + "</h3>";
+      hexRows(r.bytes, 128, w1, prevBytes);
+      hb.appendChild(w1);
+    }
+    prevBytes = r.bytes;
+
+    // summary
+    const p = r.pref, g = r.ranges;
+    const audioTxt = cfg.hdmi ? (cfg.audio === "none" ? "none" :
+      (cfg.audio === "8ch" ? "8ch LPCM 7.1" : "2ch LPCM stereo") + " \u00b7 32/44.1/48 kHz") : "none (DVI)";
+    let also = [];
+    if (cfg.hdmi) {
+      if (cfg.timing === "2160p") {
+        if (cfg.uhdHz !== 30) { if (cfg.modes50) also.push("2160p50"); also.push("2160p30"); }
+        if (cfg.modes50) also.push("2160p25");
+      }
+      if (cfg.fallback && cfg.timing !== "1080p") also.push("1080p60\u2605");
+      else if (cfg.timing !== "1080p") also.push("1080p60");
+      if (cfg.fallback) also.push("720p60\u2605"); else also.push("720p60");
+      also.push("480p");
+      if (cfg.modes50) also.push("1080p50", "720p50", "576p");
+      also.push("legacy PC modes");
+    } else {
+      also.push("legacy PC modes only");
+    }
+    $("summary").innerHTML =
+      "Preferred <b>" + p.w + "\u00d7" + p.h + " @ " + fmt(p.vrefresh) + " Hz</b> \u00b7 " + fmt(p.clk) + " MHz<br>" +
+      "Also advertised: " + also.join(" \u00b7 ") + (cfg.hdmi && cfg.fallback ? " &nbsp;(\u2605 = full fallback timing)" : "") + "<br>" +
+      "Ranges V " + g.vmin + "\u2013" + g.vmax + " Hz \u00b7 H " + g.hmin + "\u2013" + g.hmax + " kHz \u00b7 max " + (Math.ceil(g.clkmax / 10) * 10) + " MHz<br>" +
+      "Audio <b>" + audioTxt + "</b> \u00b7 " + r.bytes.length + " bytes";
+
+    // checksum chips
+    const chips = $("sumChips");
+    chips.innerHTML = "";
+    const c0 = document.createElement("span");
+    c0.className = "chip";
+    c0.textContent = "CK0 " + r.bytes[127].toString(16).padStart(2, "0").toUpperCase();
+    chips.appendChild(c0);
+    if (r.hasExt) {
+      const c1 = document.createElement("span");
+      c1.className = "chip";
+      c1.textContent = "CK1 " + r.bytes[255].toString(16).padStart(2, "0").toUpperCase();
+      chips.appendChild(c1);
+    }
+
+    // notes
+    const ul = $("notes");
+    ul.innerHTML = "";
+    for (const n of r.notes) {
+      const li = document.createElement("li");
+      if (n.startsWith("WARN:")) { li.className = "warn"; li.textContent = n.slice(5); }
+      else li.textContent = n;
+      ul.appendChild(li);
+    }
+
+    // custom computed line
+    if (cfg.timing === "custom") {
+      const t = cvtRB(cfg.customW, cfg.customH, cfg.customHz);
+      $("customComputed").textContent =
+        "CVT-RB \u2192 " + t.w + "\u00d7" + t.h + " @ " + fmt(t.vrefresh) + " Hz \u00b7 " +
+        fmt(t.clk) + " MHz \u00b7 H " + fmt(t.hfreq, 1) + " kHz \u00b7 sync +h/\u2212v";
+    }
+
+    // filename + counter
+    const safe = (cfg.name || "edid").trim().replace(/[^A-Za-z0-9._-]+/g, "_") || "edid";
+    $("filename").textContent = safe + "_" + p.w + "x" + p.h + (cfg.hdmi ? "" : "_dvi") + ".bin \u00b7 " + r.bytes.length + " bytes";
+    $("nameCount").textContent = cfg.name.length + " / 13";
+    $("statusText").textContent = "Checksums valid";
+  }
+
+  // ---- events ----
+  let timer = null;
+  document.getElementById("form").addEventListener("input", () => {
+    clearTimeout(timer);
+    timer = setTimeout(rebuild, 120);
+  });
+
+  document.querySelectorAll(".timing-card input").forEach(radio => {
+    radio.addEventListener("change", () => {
+      document.querySelectorAll(".timing-card").forEach(c => c.classList.toggle("on", c.querySelector("input").checked));
+      $("customFields").classList.toggle("show", radio.value === "custom" && radio.checked);
+      $("uhdFields").classList.toggle("show", radio.value === "2160p" && radio.checked);
+      rebuild();
+    });
+  });
+  document.querySelectorAll(".timing-card").forEach(c => c.classList.toggle("on", c.querySelector("input").checked));
+  wireSeg("segUhd", v => { uhd = parseInt(v, 10); });
+
+  function wireSeg(id, set) {
+    $(id).querySelectorAll("button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        $(id).querySelectorAll("button").forEach(b => b.classList.toggle("on", b === btn));
+        set(btn.dataset.v);
+        rebuild();
+      });
+    });
+  }
+  wireSeg("segSignal", v => {
+    signal = v;
+    const dvi = v === "dvi";
+    $("audioField").classList.toggle("controls-disabled", dvi);
+    $("hdmiOpts").classList.toggle("controls-disabled", dvi);
+    $("fallbackWrap").classList.toggle("controls-disabled", dvi);
+    $("dviOpts").style.display = dvi ? "block" : "none";
+  });
+  wireSeg("segAudio", v => { audio = v; });
+
+  $("mfg").addEventListener("input", e => {
+    e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 3);
+  });
+
+  $("btnDownload").addEventListener("click", () => {
+    if (!current) return;
+    const { cfg, r } = current;
+    const safe = (cfg.name || "edid").trim().replace(/[^A-Za-z0-9._-]+/g, "_") || "edid";
+    const name = safe + "_" + r.pref.w + "x" + r.pref.h + (cfg.hdmi ? "" : "_dvi") + ".bin";
+    const blob = new Blob([r.bytes], { type: "application/octet-stream" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  });
+
+  $("btnCedid").addEventListener("click", () => {
+    if (!current) return;
+    const { cfg, r } = current;
+    const dispName = (cfg.name || "").trim() || "DISPLAY";
+    const safe = dispName.replace(/[^A-Za-z0-9._-]+/g, "_") || "edid";
+    const xml = toCedid(dispName, r.bytes);
+    const blob = new Blob([xml], { type: "application/xml" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = safe + "_" + r.pref.w + "x" + r.pref.h + ".cedid";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  });
+
+  $("btnCopy").addEventListener("click", () => {
+    if (!current) return;
+    const b = current.r.bytes;
+    let lines = [];
+    for (let i = 0; i < b.length; i += 16) {
+      lines.push(Array.from(b.slice(i, i + 16)).map(v => v.toString(16).padStart(2, "0").toUpperCase()).join(" "));
+    }
+    navigator.clipboard.writeText(lines.join("\n")).then(() => {
+      $("btnCopy").textContent = "Copied";
+      setTimeout(() => { $("btnCopy").textContent = "Copy hex"; }, 1400);
+    });
+  });
+
+  rebuild();
+})();
+</script>
+
+<script id="inspector">
+// ===================== EDID parser (viewer) =====================
+"use strict";
+
+const VIC_NAMES = {1:"640\u00d7480p60",2:"480p60",3:"480p60",4:"720p60",5:"1080i60",6:"480i60",7:"480i60",
+  8:"240p60",9:"240p60",10:"480i60 4x",11:"480i60 4x",12:"240p60 4x",13:"240p60 4x",14:"480p60 2x",15:"480p60 2x",
+  16:"1080p60",17:"576p50",18:"576p50",19:"720p50",20:"1080i50",21:"576i50",22:"576i50",
+  23:"288p50",24:"288p50",29:"576p50 2x",30:"576p50 2x",31:"1080p50",32:"1080p24",33:"1080p25",34:"1080p30",
+  39:"1080i50 (72)",60:"720p24",61:"720p25",62:"720p30",63:"1080p120",64:"1080p100",
+  93:"2160p24",94:"2160p25",95:"2160p30",96:"2160p50",97:"2160p60",
+  98:"4096\u00d72160p24",99:"4096\u00d72160p25",100:"4096\u00d72160p30",101:"4096\u00d72160p50",102:"4096\u00d72160p60",
+  103:"2160p24",104:"2160p25",105:"2160p30",106:"2160p50",107:"2160p60"};
+
+const AUDIO_FORMATS = {1:"LPCM",2:"AC-3 (Dolby Digital)",3:"MPEG-1",4:"MP3",5:"MPEG-2",6:"AAC",7:"DTS",
+  8:"ATRAC",9:"DSD",10:"Dolby Digital Plus",11:"DTS-HD",12:"Dolby TrueHD",13:"DST",14:"WMA Pro"};
+
+function decodeDtdAt(b, off) {
+  const clk = b[off] | (b[off + 1] << 8);
+  if (!clk) return null;
+  const w = b[off + 2] | ((b[off + 4] >> 4) << 8);
+  const hb = b[off + 3] | ((b[off + 4] & 15) << 8);
+  const h = b[off + 5] | ((b[off + 7] >> 4) << 8);
+  const vb = b[off + 6] | ((b[off + 7] & 15) << 8);
+  const interlaced = !!(b[off + 17] & 0x80);
+  const mhz = clk / 100;
+  const totalH = w + hb, totalV = h + vb;
+  const refresh = totalH && totalV ? mhz * 1e6 / (totalH * totalV) : 0;
+  return { w, h: interlaced ? h * 2 : h, mhz, refresh, interlaced };
+}
+
+function descText(b, off) {
+  let s = "";
+  for (let i = 5; i < 18; i++) {
+    const c = b[off + i];
+    if (c === 0x0a) break;
+    s += String.fromCharCode(c);
+  }
+  return s.trim();
+}
+
+function blockChecksumOk(b, start) {
+  let sum = 0;
+  for (let i = 0; i < 128; i++) sum += b[start + i];
+  return (sum & 0xff) === 0;
+}
+
+function parseEdid(bytes) {
+  const r = { warnings: [], dtds: [], vics: [], audio: [], caps: {}, checksums: [] };
+  if (bytes.length < 128) return { error: "File is only " + bytes.length + " bytes; an EDID is at least 128." };
+  const MAGIC = [0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x00];
+  for (let i = 0; i < 8; i++) if (bytes[i] !== MAGIC[i]) return { error: "Not an EDID: the 8-byte header signature is wrong. Is this the right file?" };
+  if (bytes.length % 128 !== 0) r.warnings.push("Odd file size (" + bytes.length + " bytes): EDIDs come in 128-byte blocks. Trailing bytes ignored.");
+
+  const v = (bytes[8] << 8) | bytes[9];
+  r.mfg = String.fromCharCode(64 + ((v >> 10) & 31), 64 + ((v >> 5) & 31), 64 + (v & 31));
+  r.product = bytes[10] | (bytes[11] << 8);
+  r.serial = (bytes[12] | (bytes[13] << 8) | (bytes[14] << 16) | (bytes[15] << 24)) >>> 0;
+  r.week = bytes[16];
+  r.year = 1990 + bytes[17];
+  r.version = bytes[18] + "." + bytes[19];
+  r.digital = !!(bytes[20] & 0x80);
+  r.cmW = bytes[21]; r.cmH = bytes[22];
+  r.extCount = bytes[126];
+
+  // base descriptors
+  for (const off of [54, 72, 90, 108]) {
+    const dtd = decodeDtdAt(bytes, off);
+    if (dtd) { r.dtds.push(dtd); continue; }
+    const tag = bytes[off + 3];
+    if (tag === 0xfc) r.name = descText(bytes, off);
+    else if (tag === 0xff) r.serialString = descText(bytes, off);
+    else if (tag === 0xfd) r.ranges = { vmin: bytes[off + 5], vmax: bytes[off + 6], hmin: bytes[off + 7], hmax: bytes[off + 8], clk: bytes[off + 9] * 10 };
+  }
+  if (r.dtds.length) r.preferred = r.dtds[0];
+
+  r.checksums.push({ block: 0, ok: blockChecksumOk(bytes, 0) });
+
+  // extension blocks
+  let realExts = 0;
+  const nBlocks = Math.floor(bytes.length / 128);
+  for (let blk = 1; blk < nBlocks; blk++) {
+    const base = blk * 128;
+    const tag = bytes[base];
+    if (tag === 0x00) {
+      const allZero = bytes.slice(base, base + 128).every(x => x === 0);
+      if (allZero) { r.warnings.push("Block " + blk + " is all zeros (padding, not a real extension)."); continue; }
+    }
+    realExts++;
+    r.checksums.push({ block: blk, ok: blockChecksumOk(bytes, base) });
+    if (tag !== 0x02) { r.warnings.push("Block " + blk + " is an unknown extension type (0x" + tag.toString(16) + ")."); continue; }
+
+    r.caps.cta = true;
+    const d = bytes[base + 2];
+    const flags = bytes[base + 3];
+    if (bytes[base + 1] >= 2) {
+      r.caps.basicAudio = !!(flags & 0x40);
+      r.caps.ycc444 = !!(flags & 0x20);
+      r.caps.ycc422 = !!(flags & 0x10);
+    }
+    // data blocks
+    let p = base + 4;
+    const end = base + (d >= 4 ? d : 4);
+    while (p < end && p < base + 127) {
+      const hdr = bytes[p];
+      const btag = hdr >> 5, blen = hdr & 31;
+      if (p + 1 + blen > base + 127) break;
+      if (btag === 1) { // audio
+        for (let i = 1; i + 2 <= blen; i += 3) {
+          const fmt = (bytes[p + i] >> 3) & 15;
+          const ch = (bytes[p + i] & 7) + 1;
+          r.audio.push({ name: AUDIO_FORMATS[fmt] || ("format " + fmt), ch, lpcm: fmt === 1 });
+        }
+      } else if (btag === 2) { // video
+        for (let i = 1; i <= blen; i++) {
+          const raw = bytes[p + i];
+          const native = raw >= 129 && raw <= 192;
+          const vic = native ? raw & 0x7f : raw;
+          r.vics.push({ vic, native, name: VIC_NAMES[vic] || ("VIC " + vic) });
+          if (vic >= 93 && vic <= 107) r.caps.uhd = true;
+        }
+      } else if (btag === 3) { // vendor
+        const oui = [bytes[p + 1], bytes[p + 2], bytes[p + 3]];
+        if (oui[0] === 0x03 && oui[1] === 0x0c && oui[2] === 0x00) {
+          r.caps.hdmi = true;
+          r.caps.physAddr = (bytes[p + 4] >> 4) + "." + (bytes[p + 4] & 15) + "." + (bytes[p + 5] >> 4) + "." + (bytes[p + 5] & 15);
+          if (blen >= 7 && bytes[p + 7]) r.caps.maxTmds = bytes[p + 7] * 5;
+          if (blen >= 8 && (bytes[p + 8] & 0x20)) r.caps.hdmiVideo = true; // HDMI_Video_present (3D/4K HDMI-VIC)
+        } else if (oui[0] === 0xd8 && oui[1] === 0x5d && oui[2] === 0xc4) {
+          r.caps.hdmi2 = true;
+          if (blen >= 5 && bytes[p + 5]) r.caps.maxTmds2 = bytes[p + 5] * 5;
+        }
+      } else if (btag === 7) { // extended
+        const et = bytes[p + 1];
+        if (et === 5) r.caps.colorimetry = true;
+        else if (et === 6) r.caps.hdr = true;
+        else if (et === 14 || et === 15) r.caps.ycc420 = true;
+      }
+      p += 1 + blen;
+    }
+    // extension DTDs
+    if (d >= 4) {
+      let q = base + d;
+      while (q + 18 <= base + 127) {
+        const dtd = decodeDtdAt(bytes, q);
+        if (!dtd) break;
+        r.dtds.push(dtd);
+        q += 18;
+      }
+    }
+  }
+
+  if (r.extCount !== realExts) r.warnings.push("Base block declares " + r.extCount + " extension(s) but the file contains " + realExts + ".");
+  for (const c of r.checksums) if (!c.ok) r.warnings.push("Block " + c.block + " checksum is WRONG, so many devices will reject this EDID.");
+  if (!r.caps.cta) r.warnings.push("No CTA-861 extension: sources treat this as DVI (picture only, no audio, RGB colour).");
+  else if (!r.caps.hdmi && !r.caps.hdmi2) r.warnings.push("CTA extension present but no HDMI vendor block, so most sources will still treat this as DVI (no audio).");
+  return r;
+}
+
+function toCedid(name, bytes) {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  const b64 = btoa(bin);
+  const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const guid = (typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() :
+    "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => {
+      const r = Math.random() * 16 | 0; return (c === "x" ? r : (r & 3 | 8)).toString(16);
+    });
+  return "\uFEFF<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<edid\n  schemaLocation=\"http://www.crestron.com/edid CrestronEdid.xsd\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\n  name=\"" + esc(name) + "\"\n  author=\"EDID Forge\"\n  id=\"{" + guid + "}\"\n  version=\"1.0.0\"\n  data=\"" + b64 + "\" />";
+}
+
+function extractEdidBytes(buf) {
+  const u = new Uint8Array(buf);
+  if (u.length >= 8 && u[0] === 0x00 && u[1] === 0xff) return { bytes: u };
+  try {
+    const txt = new TextDecoder("utf-8").decode(u);
+    if (/<edid[\s>]/i.test(txt)) {
+      const m = txt.match(/data="([A-Za-z0-9+\/=\s]+)"/);
+      if (m) {
+        const raw = atob(m[1].replace(/\s+/g, ""));
+        const out = new Uint8Array(raw.length);
+        for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+        const nm = txt.match(/name="([^"]*)"/);
+        return { bytes: out, container: "Crestron .cedid container" + (nm ? ", internal name \u201c" + nm[1] + "\u201d" : "") };
+      }
+    }
+  } catch (e) { /* fall through to raw */ }
+  return { bytes: u };
+}
+
+if (typeof module !== "undefined") module.exports = { parseEdid, toCedid, extractEdidBytes };
+</script>
+
+<script>
+// ===================== inspector wiring =====================
+(function () {
+  "use strict";
+  const dz = document.getElementById("dropzone");
+  const input = document.getElementById("fileInput");
+  const out = document.getElementById("decodeResults");
+
+  function chip(text, cls) {
+    const s = document.createElement("span");
+    s.className = "capchip" + (cls ? " " + cls : "");
+    s.textContent = text;
+    return s;
+  }
+
+  function fmtMode(d) {
+    return d.w + "\u00d7" + d.h + (d.interlaced ? "i" : "") + " @ " + (Math.round(d.refresh * 100) / 100) + " Hz";
+  }
+
+  function renderCard(fileName, size, r) {
+    const card = document.createElement("div");
+    if (r.error) {
+      card.className = "decode-error";
+      card.textContent = fileName + ": " + r.error;
+      return card;
+    }
+    card.className = "decode-card";
+
+    const fn = document.createElement("div");
+    fn.className = "fname";
+    const left = document.createElement("span");
+    left.textContent = fileName + " \u00b7 " + size + " B \u00b7 EDID " + r.version;
+    fn.appendChild(left);
+    const ckwrap = document.createElement("span");
+    for (const c of r.checksums) {
+      const ok = c.ok;
+      const cc = chip("CK" + c.block + (ok ? " OK" : " BAD"), ok ? "good" : "bad");
+      cc.style.marginLeft = "4px";
+      ckwrap.appendChild(cc);
+    }
+    fn.appendChild(ckwrap);
+    card.appendChild(fn);
+
+    const h = document.createElement("h3");
+    h.textContent = r.name || "(no name set)";
+    card.appendChild(h);
+
+    const id = document.createElement("div");
+    id.className = "ident";
+    id.textContent = r.mfg + " \u00b7 product " + r.product +
+      (r.serialString ? " \u00b7 s/n " + r.serialString : (r.serial ? " \u00b7 s/n " + r.serial : "")) +
+      " \u00b7 " + (r.week ? "wk " + r.week + " " : "") + r.year +
+      (r.cmW && r.cmH ? " \u00b7 " + r.cmW + "\u00d7" + r.cmH + " cm" : "");
+    card.appendChild(id);
+
+    if (r.preferred) {
+      const pl = document.createElement("div");
+      pl.className = "prefline";
+      pl.textContent = "Preferred: " + fmtMode(r.preferred) + " \u00b7 " + r.preferred.mhz.toFixed(2) + " MHz";
+      card.appendChild(pl);
+    }
+
+    const caps = document.createElement("div");
+    caps.className = "capwrap";
+    const c = r.caps;
+    if (c.hdmi2) caps.appendChild(chip("HDMI 2.x", "good"));
+    else if (c.hdmi) caps.appendChild(chip("HDMI", "good"));
+    else caps.appendChild(chip("DVI-style", "bad"));
+    const lpcm = r.audio.filter(a => a.lpcm);
+    const comp = r.audio.filter(a => !a.lpcm);
+    if (lpcm.length) {
+      const maxCh = Math.max(...lpcm.map(a => a.ch));
+      caps.appendChild(chip("Audio: " + (maxCh <= 2 ? "stereo" : maxCh + "ch"), "good"));
+    } else if (c.basicAudio) caps.appendChild(chip("Audio: basic", "good"));
+    else caps.appendChild(chip("No audio", "bad"));
+    for (const a of comp) caps.appendChild(chip(a.name, "amber"));
+    if (c.ycc444) caps.appendChild(chip("YCbCr 4:4:4"));
+    if (c.ycc422) caps.appendChild(chip("YCbCr 4:2:2"));
+    if (c.ycc420) caps.appendChild(chip("YCbCr 4:2:0"));
+    if (c.uhd || c.hdmiVideo) caps.appendChild(chip("4K modes", "amber"));
+    if (c.hdr) caps.appendChild(chip("HDR", "amber"));
+    const tmds = c.maxTmds2 || c.maxTmds;
+    if (tmds) caps.appendChild(chip("Max " + tmds + " MHz"));
+    if (c.physAddr) caps.appendChild(chip("CEC " + c.physAddr));
+    card.appendChild(caps);
+
+    const modes = document.createElement("div");
+    modes.className = "modewrap";
+    for (let i = 0; i < r.dtds.length; i++) {
+      const m = document.createElement("span");
+      m.className = "modechip" + (i === 0 ? " native" : "");
+      m.textContent = fmtMode(r.dtds[i]);
+      modes.appendChild(m);
+    }
+    const seen = new Set();
+    for (const v of r.vics) {
+      if (seen.has(v.name)) continue;
+      seen.add(v.name);
+      const m = document.createElement("span");
+      m.className = "modechip" + (v.native ? " native" : "");
+      m.textContent = v.name + (v.native ? " \u2605" : "");
+      modes.appendChild(m);
+    }
+    card.appendChild(modes);
+
+    if (r.ranges || r.warnings.length || r.containerInfo) {
+      const ul = document.createElement("ul");
+      ul.className = "dnotes";
+      if (r.containerInfo) {
+        const li = document.createElement("li");
+        li.textContent = r.containerInfo + ". Decoded payload shown above.";
+        ul.appendChild(li);
+      }
+      if (r.ranges) {
+        const li = document.createElement("li");
+        li.textContent = "Limits: V " + r.ranges.vmin + "\u2013" + r.ranges.vmax + " Hz \u00b7 H " + r.ranges.hmin + "\u2013" + r.ranges.hmax + " kHz \u00b7 max " + r.ranges.clk + " MHz";
+        ul.appendChild(li);
+      }
+      for (const w of r.warnings) {
+        const li = document.createElement("li");
+        li.className = "warn";
+        li.textContent = w;
+        ul.appendChild(li);
+      }
+      card.appendChild(ul);
+    }
+    return card;
+  }
+
+  async function handleFiles(files) {
+    const list = Array.from(files).slice(0, 12);
+    for (const f of list) {
+      const ex = extractEdidBytes(await f.arrayBuffer());
+      const r = parseEdid(ex.bytes);
+      if (!r.error && ex.container) r.containerInfo = ex.container;
+      out.prepend(renderCard(f.name, ex.bytes.length, r));
+    }
+  }
+
+  dz.addEventListener("click", () => input.click());
+  dz.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); input.click(); } });
+  input.addEventListener("change", () => { if (input.files.length) handleFiles(input.files); input.value = ""; });
+  ["dragenter", "dragover"].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add("drag"); }));
+  ["dragleave", "drop"].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove("drag"); }));
+  dz.addEventListener("drop", e => { if (e.dataTransfer.files.length) handleFiles(e.dataTransfer.files); });
+})();
+</script>
+</body>
+</html>
